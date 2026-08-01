@@ -14,6 +14,7 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
   const [saving, setSaving] = useState(false)
   const [clientSuggestions, setClientSuggestions] = useState([])
   const [fromImport, setFromImport] = useState(false)
+  const [prefillMeta, setPrefillMeta] = useState({ source: 'excel', sourceNumber: '' })
 
   useEffect(() => {
     if (!prefill) return
@@ -22,9 +23,15 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
       date: r.date || '', desc: r.desc || '', qty: r.qty || '1', rate: r.rate || '0',
     })))
     if (prefill.clientHint?.name) {
-      setForm(p => ({ ...p, name: prefill.clientHint.name, address: prefill.clientHint.address || p.address }))
+      setForm(p => ({
+        ...p,
+        name: prefill.clientHint.name,
+        address: prefill.clientHint.address || p.address,
+        attn: prefill.clientHint.attn || p.attn,
+      }))
     }
     setFromImport(true)
+    setPrefillMeta({ source: prefill.source || 'excel', sourceNumber: prefill.sourceNumber || '' })
     onPrefillConsumed?.()
   }, [prefill])
 
@@ -79,6 +86,7 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
     setRows([])
     setError(''); setSuccess('')
     setFromImport(false)
+    setPrefillMeta({ source: 'excel', sourceNumber: '' })
   }
 
   const submit = async () => {
@@ -142,7 +150,11 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
       {error   && <div className="alert-error">❌ {error}</div>}
       {fromImport && (
         <div className="pr-info-note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <span>📊 Line items loaded from Excel import — review and edit before saving.</span>
+          <span>
+            {prefillMeta.source === 'duplicate'
+              ? `📋 Duplicated from Invoice #${prefillMeta.sourceNumber} — set a new Invoice Number, Billing Date & Status, then add/remove items as needed before saving.`
+              : '📊 Line items loaded from Excel import — review and edit before saving.'}
+          </span>
           <button type="button" onClick={() => setFromImport(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#718096', fontSize: 13, flexShrink: 0 }}>✕ Dismiss</button>
         </div>
       )}

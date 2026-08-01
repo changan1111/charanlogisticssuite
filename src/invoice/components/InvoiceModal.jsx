@@ -6,7 +6,7 @@ function mkBadge(s) {
   return <span className={`badge ${cls}`}><span className="bdot" />{cap(s)}</span>
 }
 
-export default function InvoiceModal({ inv, cfg, lineItemCache, onClose, onEdit, onMarkPaid }) {
+export default function InvoiceModal({ inv, cfg, lineItemCache, onClose, onEdit, onMarkPaid, onDuplicate }) {
   if (!inv) return null
   const cur = 'S$'
   const items = lineItemCache[inv.number] || inv.items || []
@@ -60,6 +60,7 @@ export default function InvoiceModal({ inv, cfg, lineItemCache, onClose, onEdit,
             <button className="btn btn-primary btn-sm" onClick={dlPDF}>⬇ PDF</button>
             <button className="btn btn-white btn-sm" onClick={shareInv}>📤 Share</button>
             <button className="btn btn-white btn-sm" onClick={() => onEdit(inv)}>✎ Edit</button>
+            {onDuplicate && <button className="btn btn-white btn-sm" onClick={() => onDuplicate(inv)}>⧉ Duplicate</button>}
             {inv.status !== 'paid' && (
               <button className="btn btn-sm" style={{ background: '#e4f7ee', color: '#0a7a4b', border: '1.5px solid #0a7a4b' }} onClick={() => onMarkPaid(inv)}>✓ Mark as Paid</button>
             )}

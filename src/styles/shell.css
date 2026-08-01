@@ -120,6 +120,15 @@ body { background: var(--pale); color: var(--ink); font-family: 'Outfit', sans-s
   #qic-fab { bottom: 20px !important; }
 }
 
+/* Reserve enough scroll room below fleet page content on mobile so the fixed
+   "☰ Menu" pill (bottom-left) can never get stuck on top of the last row.
+   Settle Driver's content height changes month-to-month (more/fewer expense
+   & cash rows with values), so without generous clearance here, some months
+   leave the last checklist/ledger row with nowhere further to scroll to. */
+@media (max-width: 860px) {
+  #fleet-root .main { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+
 
 /* ══ Floating controls (replace the old dark section bars) ══ */
 

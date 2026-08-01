@@ -313,6 +313,28 @@ body {
 .pill.a-pending { background: var(--pend-bg); color: var(--pend-tx); border-color: var(--pend-tx); }
 .pill.a-overdue { background: var(--over-bg); color: var(--over-tx); border-color: var(--over-tx); }
 
+/* ── Advanced filters (date range / amount range) ── */
+.filters-row {
+  display: flex; align-items: flex-end; gap: .85rem; flex-wrap: wrap;
+  margin-bottom: 1rem; padding: .75rem 1rem;
+  background: white; border: 1px solid var(--border); border-radius: var(--r);
+}
+.filters-row .ffield { display: flex; flex-direction: column; gap: 3px; }
+.filters-row .ffield label {
+  font-size: .66rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+}
+.filters-row input[type="date"], .filters-row input[type="number"] {
+  padding: .4rem .6rem; border: 1.5px solid var(--border); border-radius: 8px;
+  font-family: 'Outfit', sans-serif; font-size: .82rem; color: var(--ink); background: white;
+}
+.filters-row input[type="date"]:focus, .filters-row input[type="number"]:focus { outline: none; border-color: var(--sky); }
+.filters-row input[type="number"] { width: 110px; }
+.filters-row .btn-clear-filters { margin-left: auto; }
+@media (max-width: 640px) {
+  .filters-row { flex-direction: column; align-items: stretch; }
+  .filters-row .btn-clear-filters { margin-left: 0; }
+}
+
 /* ── Pagination ── */
 .pagination-bar {
   display: flex; align-items: center; justify-content: space-between;

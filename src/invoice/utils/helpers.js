@@ -48,6 +48,53 @@ export const sortLineItems = (items) => {
   })
 }
 
+// Converts a stored date ("DD-MM-YYYY", "DD/MM/YYYY", or already "YYYY-MM-DD")
+// into the "YYYY-MM-DD" value that <input type="date"> requires.
+export const toDateInputValue = (raw) => {
+  if (!raw) return ''
+  const parts = String(raw).trim().split(/[-\/]/)
+  if (parts.length !== 3) return ''
+  if (parts[0].length === 4) return `${parts[0]}-${String(parts[1]).padStart(2, '0')}-${String(parts[2]).padStart(2, '0')}`
+  const [d, m, y] = parts
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+// Parses a stored invoice/line-item date (DD-MM-YYYY, DD/MM/YYYY, or YYYY-MM-DD)
+// into a comparable timestamp. Returns NaN if it can't be parsed.
+export const invDateToTime = (raw) => {
+  if (!raw) return NaN
+  const parts = String(raw).trim().split(/[-\/]/)
+  if (parts.length !== 3) return NaN
+  let y, m, d
+  if (parts[0].length === 4) { [y, m, d] = parts } else { [d, m, y] = parts }
+  const t = new Date(`${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T00:00:00`).getTime()
+  return isNaN(t) ? NaN : t
+}
+
+// Normalizes a raw `clients` row (+ optional cached line items) into the
+// shape used across the invoicing UI. Shared by InvoicesPanel and
+// DuplicateInvoiceModal so "duplicate" always sees exactly what the table shows.
+export const buildInvoice = (raw, lineItemCache) => {
+  const invKey = raw.number ?? raw.invoice_number ?? raw.id
+  const items = (lineItemCache && lineItemCache[invKey]) || raw.items || []
+  const itemsTotal = items.reduce((s, li) => s + getQty(li) * getPrice(li), 0)
+  const rawTotal = parseFloat(raw.total_amount ?? raw.total ?? raw.amount ?? 0)
+  // Use items total only if items exist AND total > 0, else fall back to raw total
+  const total = (items.length > 0 && itemsTotal > 0) ? itemsTotal : rawTotal
+  return {
+    ...raw,
+    number:      raw.number ?? raw.invoice_number ?? raw.id,
+    name:        raw.client_name ?? raw.name ?? '',
+    addr:        raw.client_address ?? raw.address ?? raw.addr ?? '',
+    attn:        raw.attn ?? raw.attention ?? '',
+    status:      raw.status ?? 'pending',
+    billingDate: raw.billing_date ?? raw.date ?? '',
+    due:         raw.due_date ?? raw.due ?? '',
+    total,
+    items,
+  }
+}
+
 export const loadImg = (src) =>
   new Promise((resolve) => {
     const img = new Image()

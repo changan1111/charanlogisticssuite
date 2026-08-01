@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { sb } from './supabase'
-import { getQty, getPrice } from './utils/helpers'
+import { getQty, getPrice, toDateInputValue } from './utils/helpers'
 import Nav from './components/Nav'
 import SettingsBar from './components/SettingsBar'
 import InvoicesPanel from './pages/InvoicesPanel'
@@ -14,6 +14,7 @@ import ExcelImportHelper from './pages/ExcelImportHelper'
 import InvoiceModal from './components/InvoiceModal'
 import EditInvoiceModal from './components/EditInvoiceModal'
 import ChartModal from './components/ChartModal'
+import DuplicateInvoiceModal from './components/DuplicateInvoiceModal'
 import QuickInvoiceFAB from './components/QuickInvoiceFAB'
 
 const DEFAULT_CFG = {
@@ -43,6 +44,7 @@ export default function InvoiceSection() {
   const [editInv, setEditInv] = useState(null)
   const [chartOpen, setChartOpen] = useState(false)
   const [importPrefill, setImportPrefill] = useState(null)
+  const [duplicatePickerOpen, setDuplicatePickerOpen] = useState(false)
 
   const saveCfg = (newCfg) => {
     setCfg(newCfg)
@@ -90,6 +92,44 @@ export default function InvoiceSection() {
 
   useEffect(() => { loadInvoices() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // "Duplicate Invoice": copy everything from an existing invoice into a new
+  // Add Invoice draft, except Invoice Number, Billing Date and Status —
+  // those stay blank/default so the user fills them in fresh.
+  const handleDuplicate = async (inv) => {
+    const invNum = inv.number ?? inv.invoice_number
+    let items = (inv.items && inv.items.length) ? inv.items : (lineItemCache[invNum] || [])
+    if (!items.length) {
+      try {
+        const { data } = await sb.from('line_items').select('*').eq('invoice_number', invNum)
+        items = data || []
+      } catch (e) {
+        console.error('Duplicate: line items fetch error', e)
+      }
+    }
+
+    const rows = items.map(li => ({
+      id: `dup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date: toDateInputValue(li.date || li.delivery_date || li.item_date || li.li_date || ''),
+      desc: li.description || li.desc || li.item || '',
+      qty:  String(parseFloat(li.qty || li.quantity || li.units || 1) || 1),
+      rate: String(parseFloat(li.unit_price || li.price || li.rate || li.amount || 0) || 0),
+    }))
+
+    setImportPrefill({
+      rows,
+      clientHint: {
+        name:    inv.name ?? inv.client_name ?? '',
+        address: inv.addr ?? inv.client_address ?? inv.address ?? '',
+        attn:    inv.attn ?? inv.attention ?? '',
+      },
+      source: 'duplicate',
+      sourceNumber: invNum,
+    })
+    setDuplicatePickerOpen(false)
+    setViewInv(null)
+    navigate('/invoicing/addinvoice')
+  }
+
   return (
     <div id="invoice-root">
       <Nav />
@@ -108,6 +148,7 @@ export default function InvoiceSection() {
               onViewInv={setViewInv}
               onChartOpen={() => setChartOpen(true)}
               onReload={loadInvoices}
+              onDuplicateOpen={() => setDuplicatePickerOpen(true)}
             />
           } />
           <Route path="insights" element={<InsightsPanel invoices={invoices} />} />
@@ -142,6 +183,7 @@ export default function InvoiceSection() {
           lineItemCache={lineItemCache}
           onClose={() => setViewInv(null)}
           onEdit={(inv) => { setEditInv(inv); setViewInv(null) }}
+          onDuplicate={handleDuplicate}
           onMarkPaid={async (inv) => {
             const displayTotal = (() => {
               const items = lineItemCache[inv.number] || inv.items || []
@@ -185,6 +227,15 @@ export default function InvoiceSection() {
 
       {chartOpen && (
         <ChartModal invoices={invoices} cfg={cfg} onClose={() => setChartOpen(false)} />
+      )}
+
+      {duplicatePickerOpen && (
+        <DuplicateInvoiceModal
+          invoices={invoices}
+          lineItemCache={lineItemCache}
+          onClose={() => setDuplicatePickerOpen(false)}
+          onPick={handleDuplicate}
+        />
       )}
 
       <QuickInvoiceFAB invoices={invoices} cfg={cfg} onSaved={loadInvoices} />

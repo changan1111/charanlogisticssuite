@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { fmt, cap, shortAddr, getQty, getPrice } from '../utils/helpers'
+import { fmt, cap, shortAddr, buildInvoice, invDateToTime, getQty, getPrice } from '../utils/helpers'
 import { makeInvoicePDF } from '../utils/pdfGen'
 
 const PAGE_SIZES = [10, 25, 50, 100]
@@ -9,37 +9,29 @@ function mkBadge(s) {
   return <span className={`badge ${cls}`}><span className="bdot" />{cap(s)}</span>
 }
 
-function buildInvoice(raw, lineItemCache) {
-  const invKey = raw.number ?? raw.invoice_number ?? raw.id
-  const items = lineItemCache[invKey] || []
-  const itemsTotal = items.reduce((s, li) => s + getQty(li) * getPrice(li), 0)
-  const rawTotal = parseFloat(raw.total_amount ?? raw.total ?? raw.amount ?? 0)
-  // Use items total only if items exist AND total > 0, else fall back to raw total
-  const total = (items.length > 0 && itemsTotal > 0) ? itemsTotal : rawTotal
-  return {
-    ...raw,
-    number:      raw.number ?? raw.invoice_number ?? raw.id,
-    name:        raw.client_name ?? raw.name ?? '',
-    addr:        raw.client_address ?? raw.address ?? raw.addr ?? '',
-    attn:        raw.attn ?? raw.attention ?? '',
-    status:      raw.status ?? 'pending',
-    billingDate: raw.billing_date ?? raw.date ?? '',
-    due:         raw.due_date ?? raw.due ?? '',
-    total,
-    items,
-  }
-}
-
-export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, onFetchLineItems, onViewInv, onChartOpen, onReload }) {
+export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, onFetchLineItems, onViewInv, onChartOpen, onReload, onDuplicateOpen }) {
   const [search,  setSearch]  = useState('')
   const [filter,  setFilter]  = useState('all')
   const [page,    setPage]    = useState(1)
   const [pgSize,  setPgSize]  = useState(25)
 
+  // Date-range / amount-range filters
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo,   setDateTo]   = useState('')
+  const [amtMin,   setAmtMin]   = useState('')
+  const [amtMax,   setAmtMax]   = useState('')
+
+  const hasAdvFilters = dateFrom || dateTo || amtMin !== '' || amtMax !== ''
+  const clearAdvFilters = () => { setDateFrom(''); setDateTo(''); setAmtMin(''); setAmtMax('') }
+
   const all = useMemo(() => invoices.map(r => buildInvoice(r, lineItemCache)), [invoices, lineItemCache])
 
   const shown = useMemo(() => {
     const q = search.toLowerCase()
+    const fromT = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null
+    const toT   = dateTo   ? new Date(`${dateTo}T23:59:59`).getTime()   : null
+    const minA  = amtMin !== '' ? parseFloat(amtMin) : null
+    const maxA  = amtMax !== '' ? parseFloat(amtMax) : null
     return all.filter(inv => {
       if (filter !== 'all' && inv.status !== filter) return false
       if (q && !(
@@ -47,6 +39,14 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
         (inv.name   ?? '').toLowerCase().includes(q) ||
         (inv.addr   ?? '').toLowerCase().includes(q)
       )) return false
+      if (fromT !== null || toT !== null) {
+        const t = invDateToTime(inv.billingDate)
+        if (isNaN(t)) return false
+        if (fromT !== null && t < fromT) return false
+        if (toT   !== null && t > toT)   return false
+      }
+      if (minA !== null && !(inv.total >= minA)) return false
+      if (maxA !== null && !(inv.total <= maxA)) return false
       return true
     }).sort((a, b) => {
       // Sort by invoice number descending e.g. 2026/00162 > 2026/00001
@@ -54,7 +54,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
       const numB = parseInt((b.number ?? '').split('/').pop() || '0')
       return numB - numA
     })
-  }, [all, search, filter])
+  }, [all, search, filter, dateFrom, dateTo, amtMin, amtMax])
 
   // Stats
   const paid    = all.filter(i => i.status === 'paid')
@@ -68,7 +68,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
   const start      = (curPage - 1) * pgSize
   const pageItems  = shown.slice(start, start + pgSize)
 
-  useEffect(() => setPage(1), [search, filter, pgSize])
+  useEffect(() => setPage(1), [search, filter, pgSize, dateFrom, dateTo, amtMin, amtMax])
 
   // Preload line items for page
   useEffect(() => {
@@ -168,7 +168,31 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
               </button>
             ))}
           </div>
+          <button className="btn btn-outline btn-sm" onClick={onDuplicateOpen}>⧉ Duplicate Invoice</button>
         </div>
+      </div>
+
+      {/* Date-range / amount-range filters */}
+      <div className="filters-row">
+        <div className="ffield">
+          <label>Date From</label>
+          <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+        </div>
+        <div className="ffield">
+          <label>Date To</label>
+          <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+        </div>
+        <div className="ffield">
+          <label>Amount Min (S$)</label>
+          <input type="number" min="0" step="0.01" placeholder="0.00" value={amtMin} onChange={e => setAmtMin(e.target.value)} />
+        </div>
+        <div className="ffield">
+          <label>Amount Max (S$)</label>
+          <input type="number" min="0" step="0.01" placeholder="Any" value={amtMax} onChange={e => setAmtMax(e.target.value)} />
+        </div>
+        {hasAdvFilters && (
+          <button className="btn btn-outline btn-sm btn-clear-filters" onClick={clearAdvFilters}>✕ Clear Filters</button>
+        )}
       </div>
 
       <div className="tcard">

@@ -321,6 +321,17 @@
   #fleet-root .stl-l-amt.exp {color:var(--red)}
   #fleet-root .stl-l-amt.cash {color:#06b6d4}
 
+  /* Mobile: stop relying on horizontal scroll for the ledger — stack the note
+     onto its own line so date/badge/amount are always fully visible without
+     needing to swipe sideways (this was the "amount getting cut off" issue). */
+  @media(max-width:640px){
+    #fleet-root .stl-l-row {flex-wrap:wrap;row-gap:4px;min-width:0;padding:10px 12px}
+    #fleet-root .stl-l-date {order:1}
+    #fleet-root .stl-l-badge {order:2}
+    #fleet-root .stl-l-amt {order:3;margin-left:auto}
+    #fleet-root .stl-l-note {order:4;flex:1 1 100%;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px}
+  }
+
   /* ══ TRIPS TAB — Entry Form ══ */
   #fleet-root .trips-layout {display:grid;grid-template-columns:280px 1fr;gap:20px;align-items:start}
   @media(max-width:700px){#fleet-root .trips-layout{grid-template-columns:1fr} #fleet-root .trips-form-card{position:static}}
