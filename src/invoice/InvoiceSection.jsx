@@ -112,7 +112,7 @@ export default function InvoiceSection() {
       date: toDateInputValue(li.date || li.delivery_date || li.item_date || li.li_date || ''),
       desc: li.description || li.desc || li.item || '',
       qty:  String(parseFloat(li.qty || li.quantity || li.units || 1) || 1),
-      rate: String(parseFloat(li.unit_price || li.price || li.rate || li.amount || 0) || 0),
+      rate: '',
     }))
 
     setImportPrefill({
