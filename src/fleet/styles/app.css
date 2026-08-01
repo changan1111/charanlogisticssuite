@@ -306,10 +306,10 @@
   #fleet-root .stl-col-total-amt {font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:800}
   #fleet-root .exp-col .stl-col-total-amt {color:var(--red)}
   #fleet-root .cash-col .stl-col-total-amt {color:#06b6d4}
-  #fleet-root .stl-ledger {background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  #fleet-root .stl-ledger {background:var(--card);border:1px solid var(--border);border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
   #fleet-root .stl-ledger-hdr {padding:11px 16px;background:var(--surface);border-bottom:1px solid var(--border);font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-weight:700;display:flex;justify-content:space-between;align-items:center}
   #fleet-root .stl-ledger-hdr span {color:var(--text);font-size:11px;letter-spacing:0;text-transform:none}
-  #fleet-root .stl-l-row {display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid #d3dff044;font-size:12px;transition:background .1s}
+  #fleet-root .stl-l-row {display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid #d3dff044;font-size:12px;transition:background .1s;min-width:max-content}
   #fleet-root .stl-l-row:last-child {border-bottom:none}
   #fleet-root .stl-l-row:hover {background:#0b1d3a06}
   #fleet-root .stl-l-date {width:50px;flex-shrink:0;color:var(--accent);font-weight:700;font-size:11px}
