@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
+import JSZip from 'jszip'
 import { fmt, cap, shortAddr, buildInvoice, invDateToTime, getQty, getPrice } from '../utils/helpers'
 import { makeInvoicePDF } from '../utils/pdfGen'
+import { sb } from '../supabase'
 
 const PAGE_SIZES = [10, 25, 50, 100]
 
@@ -23,6 +25,10 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
 
   const hasAdvFilters = dateFrom || dateTo || amtMin !== '' || amtMax !== ''
   const clearAdvFilters = () => { setDateFrom(''); setDateTo(''); setAmtMin(''); setAmtMax('') }
+
+  // Bulk "Download All (ZIP)" backup
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
+  const [bulkProgress,    setBulkProgress]    = useState(null) // { done, total, failed }
 
   const all = useMemo(() => invoices.map(r => buildInvoice(r, lineItemCache)), [invoices, lineItemCache])
 
@@ -70,11 +76,17 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
 
   useEffect(() => setPage(1), [search, filter, pgSize, dateFrom, dateTo, amtMin, amtMax])
 
-  // Preload line items for page
+  // Preload line items for whatever invoices are on the current page. Keyed
+  // on the actual invoice numbers shown (not just their count) — a filter
+  // change (date range, amount range, status, search) can land on a
+  // completely different set of invoices while the page happens to still
+  // have the same number of rows, and a count-only dependency would then
+  // silently skip re-fetching for the new set.
+  const pageKey = pageItems.map(i => i.number).join(',')
   useEffect(() => {
     const nums = pageItems.map(i => i.number).filter(Boolean)
     if (nums.length) onFetchLineItems(nums)
-  }, [curPage, pgSize, shown.length])
+  }, [pageKey])
 
   const handleView = async (inv) => {
     await onFetchLineItems([inv.number])
@@ -95,6 +107,81 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
     a.download   = `${runNum}_${cname}_Invoice_${bd}.pdf`
     a.click()
     URL.revokeObjectURL(url)
+  }
+
+  // Downloads the invoices on the CURRENT page only (i.e. however many the
+  // "Per page" selector is set to — 25/50/100) as a single ZIP backup.
+  const handleBulkDownload = async () => {
+    const targets = pageItems
+    if (!targets.length) return
+    setBulkConfirmOpen(false)
+    setBulkProgress({ done: 0, total: targets.length, failed: 0 })
+
+    // Fetch whatever line items aren't cached yet, in chunks (keeps the
+    // Supabase .in() query from getting too long for large backups) — and
+    // page each chunk with .range() since the server caps rows per request
+    // (commonly 1000 by default) regardless of a higher .limit() we ask for.
+    const missing = [...new Set(targets.map(i => i.number).filter(n => n && !lineItemCache[n]))]
+    const fetchedItems = {}
+    const CHUNK = 150
+    for (let i = 0; i < missing.length; i += CHUNK) {
+      const chunk = missing.slice(i, i + CHUNK)
+      try {
+        let from = 0
+        while (true) {
+          const { data, error } = await sb
+            .from('line_items')
+            .select('*')
+            .in('invoice_number', chunk)
+            .range(from, from + 999)
+          if (error) throw error
+          ;(data || []).forEach(li => {
+            if (!fetchedItems[li.invoice_number]) fetchedItems[li.invoice_number] = []
+            fetchedItems[li.invoice_number].push(li)
+          })
+          if ((data || []).length < 1000) break
+          from += 1000
+        }
+      } catch (e) {
+        console.error('Bulk download: line items fetch error', e)
+      }
+    }
+
+    const zip = new JSZip()
+    let failed = 0
+    for (let idx = 0; idx < targets.length; idx++) {
+      const inv = targets[idx]
+      try {
+        const items = (lineItemCache[inv.number]?.length ? lineItemCache[inv.number] : fetchedItems[inv.number]) || inv.items || []
+        const raw   = invoices.find(r => (r.number ?? r.invoice_number ?? r.id) == inv.number) || inv
+        const full  = buildInvoice({ ...raw, items }, {})
+        const blob  = await makeInvoicePDF(full, cfg)
+        const runNum = (full.number || '').split('/').pop() || String(idx + 1).padStart(4, '0')
+        const cname  = (full.name || 'Client').replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_').trim()
+        const bd     = (full.billingDate || '').replace(/[\/\-]/g, '-').trim()
+        zip.file(`${runNum}_${cname}_Invoice_${bd}.pdf`, blob)
+      } catch (e) {
+        console.error('Bulk download: PDF generation failed for', inv.number, e)
+        failed++
+      }
+      setBulkProgress({ done: idx + 1, total: targets.length, failed })
+    }
+
+    try {
+      const zipBlob = await zip.generateAsync({ type: 'blob' })
+      const url = URL.createObjectURL(zipBlob)
+      const a = document.createElement('a')
+      a.href = url
+      const stamp = new Date().toISOString().slice(0, 10)
+      a.download = `Invoices_Backup_${stamp}.zip`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      console.error('Bulk download: zip generation failed', e)
+      window.alert('Something went wrong creating the ZIP file. Please try again.')
+    }
+
+    setBulkProgress(null)
   }
 
   function PageRange() {
@@ -169,6 +256,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
             ))}
           </div>
           <button className="btn btn-outline btn-sm" onClick={onDuplicateOpen}>⧉ Duplicate Invoice</button>
+          <button className="btn btn-outline btn-sm" onClick={() => setBulkConfirmOpen(true)} disabled={!pageItems.length}>⬇ Download All (ZIP)</button>
         </div>
       </div>
 
@@ -258,6 +346,56 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
           </div>
         )}
       </div>
+
+      {/* Bulk ZIP download — confirmation */}
+      {bulkConfirmOpen && (
+        <div className="overlay open" onClick={e => { if (e.target === e.currentTarget) setBulkConfirmOpen(false) }}>
+          <div className="modal" style={{ maxWidth: 460 }}>
+            <div className="modal-bar">
+              <span className="modal-bar-lbl">⬇ Download All as ZIP</span>
+              <button className="xbtn" onClick={() => setBulkConfirmOpen(false)}>✕</button>
+            </div>
+            <div style={{ padding: '1.25rem 1.5rem' }}>
+              <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ink)', margin: 0 }}>
+                This will generate and download <strong>{pageItems.length}</strong> invoice PDF{pageItems.length === 1 ? '' : 's'} —
+                page <strong>{curPage}</strong> of <strong>{totalPages}</strong> at <strong>{pgSize}</strong> per page.
+              </p>
+              <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 10, lineHeight: 1.5 }}>
+                Only the invoices currently shown on this page are included. To back up more, switch "Per page" to 50 or 100, or move to another page and download again.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
+                <button className="btn btn-white btn-sm" onClick={() => setBulkConfirmOpen(false)}>Cancel</button>
+                <button className="btn btn-primary btn-sm" onClick={handleBulkDownload}>⬇ Download {pageItems.length} as ZIP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk ZIP download — progress */}
+      {bulkProgress && (
+        <div className="overlay open">
+          <div className="modal" style={{ maxWidth: 420 }}>
+            <div className="modal-bar">
+              <span className="modal-bar-lbl">⬇ Building ZIP…</span>
+            </div>
+            <div style={{ padding: '1.5rem' }}>
+              <div style={{ fontSize: 14, marginBottom: 12, color: 'var(--ink)' }}>
+                Generating PDF {Math.min(bulkProgress.done + 1, bulkProgress.total)} of {bulkProgress.total}
+                {bulkProgress.failed ? ` · ${bulkProgress.failed} failed` : ''}…
+              </div>
+              <div style={{ height: 8, background: '#eef1f6', borderRadius: 6, overflow: 'hidden' }}>
+                <div style={{
+                  height: '100%',
+                  width: `${Math.round((bulkProgress.done / bulkProgress.total) * 100)}%`,
+                  background: 'var(--sky, #3b82c4)', transition: 'width .2s',
+                }} />
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>Please keep this tab open until the download starts.</div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
