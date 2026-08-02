@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { fmt, cap, shortAddr, buildInvoice } from '../utils/helpers'
+import { cap, shortAddr, buildInvoice } from '../utils/helpers'
 
 function mkBadge(s) {
   const cls = { paid: 'b-paid', pending: 'b-pending', overdue: 'b-overdue' }[s] || 'b-pending'
@@ -71,26 +71,14 @@ export default function DuplicateInvoiceModal({ invoices, lineItemCache, onClose
                 No invoices match your search.
               </div>
             ) : list.map(inv => (
-              <div
-                key={inv.id ?? inv.number}
-                onClick={() => handlePick(inv)}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-                  padding: '.65rem 1rem', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = '#f7f9fc'}
-                onMouseLeave={e => e.currentTarget.style.background = 'white'}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: 'var(--ink)' }}>
-                    #{inv.number} · {inv.name || '—'}
-                  </div>
-                  <div style={{ fontSize: '.76rem', color: 'var(--muted)' }}>
+              <div key={inv.id ?? inv.number} className="dupe-row" onClick={() => handlePick(inv)}>
+                <div className="dupe-row-info">
+                  <div className="dupe-row-title">#{inv.number} · {inv.name || '—'}</div>
+                  <div className="dupe-row-sub">
                     {shortAddr(inv.addr)}{inv.billingDate ? ` · ${inv.billingDate}` : ''}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                  <span style={{ fontWeight: 600, fontSize: '.84rem' }}>S$ {fmt(inv.total)}</span>
+                <div className="dupe-row-actions">
                   {mkBadge(inv.status)}
                   <button
                     className="btn btn-sm btn-primary"

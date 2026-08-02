@@ -335,6 +335,29 @@ body {
   .filters-row .btn-clear-filters { margin-left: 0; }
 }
 
+/* ── Duplicate Invoice picker rows ── */
+.dupe-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: .65rem 1rem; border-bottom: 1px solid var(--border); cursor: pointer;
+}
+.dupe-row:hover { background: #f7f9fc; }
+.dupe-row-info { min-width: 0; }
+.dupe-row-title { font-weight: 600; font-size: .86rem; color: var(--ink); }
+.dupe-row-sub {
+  font-size: .76rem; color: var(--muted); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dupe-row-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+@media (max-width: 560px) {
+  /* Stack info above actions instead of squeezing both into one row —
+     a long client name + full address left almost no width for the
+     badge/Use button, which (being vertically centered) ended up visually
+     landing on top of the wrapped address text. */
+  .dupe-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .dupe-row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+  .dupe-row-actions { justify-content: flex-end; }
+}
+
 /* ── Pagination ── */
 .pagination-bar {
   display: flex; align-items: center; justify-content: space-between;
