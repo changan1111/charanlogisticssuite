@@ -57,11 +57,26 @@ export default function LineItemsEditor({ value, onChange }) {
 
   const addRow = () => setRows(rs => [...rs, emptyRow()])
   const delRow = (id) => setRows(rs => rs.filter(r => r.id !== id))
+  const clearAllRows = () => setRows([])
 
   const total = rows.reduce((s, r) => s + (parseFloat(r.qty) || 0) * (parseFloat(r.rate) || 0), 0)
 
   return (
     <>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: '.75rem', color: 'var(--muted)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
+          {rows.length ? `${rows.length} line ${rows.length === 1 ? 'item' : 'items'}` : 'No line items'}
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={clearAllRows}
+          disabled={!rows.length}
+          style={{ minWidth: 110 }}
+        >
+          Clear All
+        </button>
+      </div>
       <div style={{ overflowX: 'auto' }}>
         <table className="qt-items-table" style={{ minWidth: 640, tableLayout: 'fixed' }}>
           <thead>
