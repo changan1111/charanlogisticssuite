@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useFleet } from '../context/FleetContext';
 import { EXPENSE_TYPES, CASH_TYPES } from '../lib/constants';
 import { getRowsRange, getCashRowsRange } from '../lib/dataLayer';
-import { fmt, fmtD } from '../lib/helpers';
+import { fmt, fmtD, pad } from '../lib/helpers';
 import { useToast } from '../components/Toast';
 
 // "Cash given to driver" = selected cash_on_hand types (Petty Cash, Cash Order, etc.)
@@ -16,11 +16,14 @@ import { useToast } from '../components/Toast';
 // default — Salary/Incentive/Rent/etc. are company-side costs, never the
 // driver's pocket money, so they start unchecked. Anything else can still
 // be added, but only after confirming it really was driver-paid.
-const DEFAULT_DRIVER_EXP_TYPES = ['Toll', 'Parking', 'Fuel', 'CASH CARD'];
+const DEFAULT_DRIVER_EXP_TYPES = ['Toll', 'Parking', 'Fuel', 'CASH CARD', 'Other'];
 
 export default function CashMeter() {
   const { vehicles } = useFleet();
-  const [from, setFrom] = useState('');
+  const [from, setFrom] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+  });
   const [to, setTo] = useState('');
   const [cashSel, setCashSel] = useState(new Set(CASH_TYPES));
   const [expSel, setExpSel] = useState(new Set(DEFAULT_DRIVER_EXP_TYPES));
