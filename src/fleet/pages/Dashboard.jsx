@@ -1,15 +1,21 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useFleet } from '../context/FleetContext';
 import { CLIENT_CONFIG, MONTHS, YEARS, TARGET } from '../lib/constants';
 import { getAllRows } from '../lib/dataLayer';
 import { fmt, sumByClient } from '../lib/helpers';
 
-const now = new Date();
+// Compute "now" fresh at call-time instead of freezing it once at module load.
+// A module-scope `const now = new Date()` only reflects the moment the JS
+// bundle first evaluated — in a long-lived SPA tab that can be hours/days
+// stale, silently breaking any "is this the current month" check.
+function getNow() {
+  return new Date();
+}
 
 export default function Dashboard() {
-  const { vehicles } = useFleet();
-  const [month, setMonth] = useState(now.getMonth());
-  const [year, setYear] = useState(now.getFullYear());
+  const { vehicles, allVehicles } = useFleet();
+  const [month, setMonth] = useState(() => getNow().getMonth());
+  const [year, setYear] = useState(() => getNow().getFullYear());
   const [data, setData] = useState(null); // { allE, allX }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -31,6 +37,20 @@ export default function Dashboard() {
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
+  const today = getNow();
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+  const scopeVehicles = useMemo(() => {
+    if (!data) return [];
+    const monthVehicles = new Set([
+      ...(data.allE || []).map(e => e.vehicle),
+      ...(data.allX || []).map(e => e.vehicle),
+    ]);
+    if (isCurrentMonth) {
+      vehicles.forEach(v => monthVehicles.add(v));
+    }
+    return [...monthVehicles].sort();
+  }, [data, vehicles, isCurrentMonth]);
+
   let body = null;
   if (loading) body = <div className="no-data">Loading...</div>;
   else if (error) body = <div className="no-data" style={{ color: 'var(--red)' }}>Error: {error}</div>;
@@ -41,7 +61,7 @@ export default function Dashboard() {
     const grandNet = grandE - grandX;
     const grandClientTotals = sumByClient(allE);
 
-    const rows = vehicles.map(v => {
+    const rows = scopeVehicles.map(v => {
       const ve = allE.filter(e => e.vehicle === v);
       const vx = allX.filter(e => e.vehicle === v);
       const te = ve.reduce((s, e) => s + Number(e.amount), 0);

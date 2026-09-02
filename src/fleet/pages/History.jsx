@@ -1,24 +1,61 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useFleet } from '../context/FleetContext';
 import { CLIENT_CONFIG, MONTHS, YEARS } from '../lib/constants';
 import { detectClient } from '../lib/clientDetect';
-import { getRows, getTripRows, deleteEntry } from '../lib/dataLayer';
+import { getRows, getTripRows, deleteEntry, getAllRows } from '../lib/dataLayer';
 import { fmt, sumByClient } from '../lib/helpers';
 import { ClientBadge } from '../components/ClientBadge';
 import EditEntryModal from '../components/EditEntryModal';
 
-const now = new Date();
+// Same fix as Dashboard.jsx — compute "now" fresh at call-time rather than
+// freezing it once at module load, so a long-lived tab doesn't silently
+// keep using a stale "current month".
+function getNow() {
+  return new Date();
+}
 
 export default function History() {
-  const { vehicles } = useFleet();
+  const { vehicles, allVehicles } = useFleet();
   const [vehicle, setVehicle] = useState('');
-  const [month, setMonth] = useState(now.getMonth());
-  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(() => getNow().getMonth());
+  const [year, setYear] = useState(() => getNow().getFullYear());
   const [data, setData] = useState(null);       // { earnings, expenses, tripMap }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // { table, row }
   const [openDays, setOpenDays] = useState({}); // day -> collapsed?
+
+  const [selectableVehicles, setSelectableVehicles] = useState([]);
+
+  const loadVehicleOptions = useCallback(async () => {
+    const today = getNow();
+    const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+    try {
+      const [earnings, expenses] = await Promise.all([
+        getAllRows('earnings', month, year),
+        getAllRows('expenses', month, year),
+      ]);
+
+      const monthVehicles = new Set([
+        ...(Array.isArray(earnings) ? earnings : []).map(r => r.vehicle),
+        ...(Array.isArray(expenses) ? expenses : []).map(r => r.vehicle),
+      ]);
+
+      if (isCurrentMonth) {
+        vehicles.forEach(v => monthVehicles.add(v));
+      }
+
+      setSelectableVehicles([...monthVehicles].sort());
+    } catch {
+      setSelectableVehicles([]);
+    }
+  }, [month, year, vehicles]);
+
+  useEffect(() => { loadVehicleOptions(); }, [loadVehicleOptions]);
+
+  useEffect(() => {
+    if (vehicle && !selectableVehicles.includes(vehicle)) setVehicle('');
+  }, [selectableVehicles, vehicle]);
 
   const loadHistory = useCallback(async () => {
     if (!vehicle) { setData(null); return; }
@@ -207,7 +244,7 @@ export default function History() {
           value={vehicle} onChange={e => setVehicle(e.target.value)}
         >
           <option value="">Select Vehicle</option>
-          {vehicles.map(v => <option key={v} value={v}>{v}</option>)}
+          {selectableVehicles.map(v => <option key={v} value={v}>{v}</option>)}
         </select>
         <select className="select" style={{ flex: 1, minWidth: 110 }} value={month} onChange={e => setMonth(parseInt(e.target.value))}>
           {MONTHS.map((mo, i) => <option key={mo} value={i}>{mo}</option>)}
