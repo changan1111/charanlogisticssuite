@@ -534,6 +534,7 @@ body {
 .pr-ha-btn { border: none; border-radius: 6px; padding: 3px 8px; font-size: .72rem; cursor: pointer; font-family: 'Outfit', sans-serif; font-weight: 500; margin: 0 2px; }
 .pr-ha-edit { background: #e8f4ec; color: var(--sage); } .pr-ha-edit:hover { background: var(--sage); color: #fff; }
 .pr-ha-pdf { background: #e8eaf6; color: #3949ab; } .pr-ha-pdf:hover { background: #3949ab; color: #fff; }
+.pr-ha-delete { background: #fdecea; color: #c0392b; } .pr-ha-delete:hover { background: #c0392b; color: #fff; }
 .pr-totals-bar { background: var(--ink); color: #fff; padding: 10px 16px; display: flex; justify-content: flex-end; gap: 30px; font-size: .78rem; }
 .pr-totals-bar span { color: rgba(255,255,255,.5); }
 .pr-totals-bar strong.g { color: var(--gold); }

@@ -28,6 +28,28 @@ export default function PayrollPanel() {
 
   const f = (k, v) => setForm(p => ({ ...p, [k]: v }))
 
+  const handleNameChange = (name) => {
+    const matchingRecord = records.find(r => String(r.name || '').trim().toLowerCase() === name.trim().toLowerCase())
+    if (!matchingRecord) { f('name', name); return }
+
+    setForm(p => ({
+      ...p,
+      name,
+      nric: matchingRecord.nric || '',
+      desig: matchingRecord.desig || '',
+      month: (matchingRecord.month || '').slice(0, 7),
+      paydate: matchingRecord.paydate || '',
+      basic: matchingRecord.basic || '',
+      ot: matchingRecord.ot || '',
+      comm: matchingRecord.comm || '',
+      allow: matchingRecord.allow || '',
+      earn_other: matchingRecord.oe || '',
+      cpf: matchingRecord.cpf || '',
+      sdl: matchingRecord.sdl || '',
+      ded_other: matchingRecord.od || ''
+    }))
+  }
+
   const fetchRecords = async (manual = false) => {
     setSyncMsg('Loading…')
     setLoading(true)
@@ -79,6 +101,19 @@ export default function PayrollPanel() {
   }
 
   const clearForm = () => { setForm(empty()); setEditId(null) }
+
+  const deleteRec = async (r) => {
+    if (!window.confirm(`Delete the payroll record for ${r.name} (${prFmtMonth(r.month)})?`)) return
+    try {
+      const { error } = await sb.from('salary_records').delete().eq('id', r.id)
+      if (error) throw error
+      setRecords(current => current.filter(record => record.id !== r.id))
+      if (String(editId) === String(r.id)) clearForm()
+      setSyncMsg('✓ Record deleted')
+    } catch(e) {
+      alert('❌ Delete failed: ' + (e.message || 'error'))
+    }
+  }
 
   const loadRec = (r) => {
     setForm({
@@ -143,7 +178,7 @@ export default function PayrollPanel() {
               {[['name','Employee Name','text','e.g. Ramesh Kumar'],['nric','NRIC / FIN','text','e.g. S1234567A'],['desig','Designation','text','e.g. Driver'],['month','Salary Month','month',''],['paydate','Payment Date','date',''],['ref','Reference No.','text','e.g. PR-2025-001']].map(([k,lbl,type,ph]) => (
                 <div className="pr-field" key={k}>
                   <label>{lbl}</label>
-                  <input type={type} value={form[k]} placeholder={ph} onChange={e => f(k, e.target.value)} />
+                  <input type={type} value={form[k]} placeholder={ph} onChange={e => k === 'name' ? handleNameChange(e.target.value) : f(k, e.target.value)} />
                 </div>
               ))}
             </div>
@@ -253,6 +288,7 @@ export default function PayrollPanel() {
                         <td style={{textAlign:'center',whiteSpace:'nowrap'}}>
                           <button className="pr-ha-btn pr-ha-edit" onClick={() => loadRec(r)}>✏ Edit</button>
                           <button className="pr-ha-btn pr-ha-pdf"  onClick={() => pdfRec(r)}>⬇ PDF</button>
+                          <button className="pr-ha-btn pr-ha-delete" onClick={() => deleteRec(r)}>🗑 Delete</button>
                         </td>
                       </tr>
                     )) : (
