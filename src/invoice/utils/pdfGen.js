@@ -244,16 +244,22 @@ export async function makePayrollPDF(r) {
     ['Salary Month',  ml],              ['Payment Date', r.paydate ? new Date(r.paydate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'],
   ]
   doc.setFontSize(9)
-  infoRows.forEach(([lbl, val], i) => {
-    const col = i % 2; const row = Math.floor(i / 2)
-    const x = col === 0 ? 8 : 110; const ry = y + row * 8
-    doc.setFont('helvetica', 'bold'); doc.setTextColor(74, 103, 65)
-    doc.text(lbl + ' :', x, ry)
-    doc.setFont('helvetica', 'normal'); doc.setTextColor(11, 29, 58)
-    doc.text(String(val), x + 38, ry)
-  })
+  for (let i = 0; i < infoRows.length; i += 2) {
+    const rowItems = infoRows.slice(i, i + 2)
+    let rowHeight = 8
+    rowItems.forEach(([lbl, val], col) => {
+      const x = col === 0 ? 8 : 110
+      const valueLines = doc.splitTextToSize(String(val), col === 0 ? 60 : 54)
+      rowHeight = Math.max(rowHeight, valueLines.length * 4.5 + 2)
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(74, 103, 65)
+      doc.text(lbl + ' :', x, y)
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(11, 29, 58)
+      doc.text(valueLines, x + 38, y)
+    })
+    y += rowHeight
+  }
 
-  y += Math.ceil(infoRows.length / 2) * 8 + 6
+  y += 6
   doc.setDrawColor(212, 201, 168); doc.setLineWidth(0.5); doc.line(8, y, 202, y); y += 6
 
   // Earnings / Deductions table
@@ -289,9 +295,29 @@ export async function makePayrollPDF(r) {
   doc.setFontSize(14)
   doc.text(prMf(net), 202, netY + 9, { align: 'right' })
 
-  const wordsY = netY + 21
-  doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(100, 90, 70)
-  doc.text(words(net), 105, wordsY, { align: 'center' })
+  const wordsY = netY + 27
+  doc.setFillColor(255, 255, 255); doc.setDrawColor(212, 201, 168); doc.setLineWidth(0.5)
+  doc.roundedRect(8, wordsY - 7, 194, 17, 3, 3, 'FD')
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(100, 90, 70)
+  doc.text('AMOUNT IN WORDS:', 12, wordsY - 2)
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(11, 29, 58)
+  doc.text(words(net), 12, wordsY + 5)
+
+  const sigLabelY = wordsY + 21
+  const receivedLineY = wordsY + 37
+  const companyLabelY = receivedLineY + 8
+  const companyLineY = receivedLineY + 16
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(100, 90, 70)
+  doc.text('APPROVED BY', 16, sigLabelY)
+  doc.text('RECEIVED BY', 194, sigLabelY, { align: 'right' })
+  doc.setDrawColor(170, 170, 170); doc.setLineWidth(0.4)
+  doc.line(16, receivedLineY, 82, receivedLineY)
+  doc.line(128, receivedLineY, 194, receivedLineY)
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(100, 90, 70)
+  doc.text('FOR CHARAN LOGISTICS', 194, companyLabelY, { align: 'right' })
+  doc.line(128, companyLineY, 194, companyLineY)
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100, 90, 70)
+  doc.text('Authorised Signatory & Seal', 161, companyLineY + 4, { align: 'center' })
 
   return doc.output('blob')
 }
