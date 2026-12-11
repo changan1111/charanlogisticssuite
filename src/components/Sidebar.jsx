@@ -30,6 +30,16 @@ export default function Sidebar({ open, onClose, onSignOut, userEmail }) {
             📊 Business Summary
           </NavLink>
 
+          <a
+            className="sb-solo-btn"
+            href="https://ushakalyanrocks.github.io/charan_express_invoice/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClose}
+          >
+            🚚 Charan Express ↗
+          </a>
+
           <button className="sb-section-btn" onClick={() => setInvoiceOpen(o => !o)}>
             <span>🧾 Invoicing</span>
             <span className="sb-caret">{invoiceOpen ? '▾' : '▸'}</span>
