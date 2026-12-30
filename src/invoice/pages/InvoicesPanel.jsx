@@ -6,6 +6,13 @@ import { sb } from '../supabase'
 
 const PAGE_SIZES = [10, 25, 50, 100]
 
+function getInvoiceYear(inv) {
+  const date = inv.billingDate || inv.billing_date || inv.date || ''
+  const parts = String(date).split(/[-\/]/)
+  const year = parts[0]?.length === 4 ? Number(parts[0]) : parts[2]?.length === 4 ? Number(parts[2]) : NaN
+  return Number.isInteger(year) && year > 0 ? year : null
+}
+
 function mkBadge(s) {
   const cls = { paid: 'b-paid', pending: 'b-pending', overdue: 'b-overdue' }[s] || 'b-pending'
   return <span className={`badge ${cls}`}><span className="bdot" />{cap(s)}</span>
@@ -14,6 +21,7 @@ function mkBadge(s) {
 export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, onFetchLineItems, onViewInv, onChartOpen, onReload, onDuplicateOpen }) {
   const [search,  setSearch]  = useState('')
   const [filter,  setFilter]  = useState('all')
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear())
   const [page,    setPage]    = useState(1)
   const [pgSize,  setPgSize]  = useState(25)
 
@@ -31,6 +39,16 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
   const [bulkProgress,    setBulkProgress]    = useState(null) // { done, total, failed }
 
   const all = useMemo(() => invoices.map(r => buildInvoice(r, lineItemCache)), [invoices, lineItemCache])
+  const currentYear = new Date().getFullYear()
+  const years = useMemo(() => {
+    const availableYears = new Set(all.map(getInvoiceYear).filter(Boolean))
+    availableYears.add(currentYear)
+    availableYears.add(currentYear + 1)
+    return [...availableYears].sort((a, b) => b - a)
+  }, [all, currentYear])
+  const yearInvoices = selectedYear === 'all'
+    ? all
+    : all.filter(inv => getInvoiceYear(inv) === selectedYear)
 
   const shown = useMemo(() => {
     const q = search.toLowerCase()
@@ -38,7 +56,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
     const toT   = dateTo   ? new Date(`${dateTo}T23:59:59`).getTime()   : null
     const minA  = amtMin !== '' ? parseFloat(amtMin) : null
     const maxA  = amtMax !== '' ? parseFloat(amtMax) : null
-    return all.filter(inv => {
+    return yearInvoices.filter(inv => {
       if (filter !== 'all' && inv.status !== filter) return false
       if (q && !(
         (inv.number ?? '').toLowerCase().includes(q) ||
@@ -60,12 +78,12 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
       const numB = parseInt((b.number ?? '').split('/').pop() || '0')
       return numB - numA
     })
-  }, [all, search, filter, dateFrom, dateTo, amtMin, amtMax])
+  }, [yearInvoices, search, filter, dateFrom, dateTo, amtMin, amtMax])
 
   // Stats
-  const paid    = all.filter(i => i.status === 'paid')
-  const pending = all.filter(i => i.status === 'pending')
-  const totalVal = all.reduce((s, i) => s + (i.total || 0), 0)
+  const paid    = yearInvoices.filter(i => i.status === 'paid')
+  const pending = yearInvoices.filter(i => i.status === 'pending')
+  const totalVal = yearInvoices.reduce((s, i) => s + (i.total || 0), 0)
   const paidVal  = paid.reduce((s, i) => s + (i.total || 0), 0)
   const pendVal  = pending.reduce((s, i) => s + (i.total || 0), 0)
 
@@ -74,7 +92,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
   const start      = (curPage - 1) * pgSize
   const pageItems  = shown.slice(start, start + pgSize)
 
-  useEffect(() => setPage(1), [search, filter, pgSize, dateFrom, dateTo, amtMin, amtMax])
+  useEffect(() => setPage(1), [search, filter, selectedYear, pgSize, dateFrom, dateTo, amtMin, amtMax])
 
   // Preload line items for whatever invoices are on the current page. Keyed
   // on the actual invoice numbers shown (not just their count) — a filter
@@ -213,7 +231,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
       <div className="stats">
         <div className="stat" style={{ animationDelay: '.05s' }}>
           <div className="stat-lbl">Total Invoices</div>
-          <div className="stat-val">{all.length}</div>
+          <div className="stat-val">{yearInvoices.length}</div>
         </div>
         <div className="stat" style={{ animationDelay: '.1s' }}>
           <div className="stat-lbl">Total Value</div>
@@ -238,7 +256,7 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
 
       {/* Table head */}
       <div className="dhead">
-        <div className="dhead-title">All Invoices</div>
+        <div className="dhead-title">{selectedYear === 'all' ? 'All Invoices' : `Invoices — ${selectedYear}`}</div>
         <div className="dhead-right">
           <div className="search">
             <span className="search-ico">🔍</span>
@@ -258,6 +276,27 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
           <button className="btn btn-outline btn-sm" onClick={onDuplicateOpen}>⧉ Duplicate Invoice</button>
           <button className="btn btn-outline btn-sm" onClick={() => setBulkConfirmOpen(true)} disabled={!pageItems.length}>⬇ Download All (ZIP)</button>
         </div>
+      </div>
+
+      <div className="filters-row" aria-label="Filter invoices by year">
+        <span className="ffield">
+          <label>Year</label>
+          <span className="pills">
+            <button
+              className={`pill${selectedYear === 'all' ? ' a-all' : ''}`}
+              aria-pressed={selectedYear === 'all'}
+              onClick={() => setSelectedYear('all')}
+            >All Years</button>
+            {years.map(year => (
+              <button
+                key={year}
+                className={`pill${selectedYear === year ? ' a-all' : ''}`}
+                aria-pressed={selectedYear === year}
+                onClick={() => setSelectedYear(year)}
+              >{year}</button>
+            ))}
+          </span>
+        </span>
       </div>
 
       {/* Date-range / amount-range filters */}
