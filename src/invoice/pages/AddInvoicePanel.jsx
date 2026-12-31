@@ -48,8 +48,15 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
 
   const fetchAutoNumber = async () => {
     try {
-      const { data } = await sb.from('clients').select('invoice_number').order('updated_at', { ascending: false }).limit(100)
-      const nums = (data || []).map(r => {
+      // Check every invoice: a missed number would be reused, and saving would overwrite it
+      const data = []
+      for (let from = 0; ; from += 1000) {
+        const { data: rows, error } = await sb.from('clients').select('invoice_number').order('invoice_number').range(from, from + 999)
+        if (error) throw error
+        data.push(...rows)
+        if (rows.length < 1000) break
+      }
+      const nums = data.map(r => {
         const parts = String(r.invoice_number || '').split('/')
         return parseInt(parts[parts.length - 1]) || 0
       }).filter(n => !isNaN(n))

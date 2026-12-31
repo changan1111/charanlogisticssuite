@@ -32,7 +32,9 @@ export default function ChartModal({ invoices, cfg, onClose }) {
   const chartRef            = useRef(null)
   const chartInst           = useRef(null)
 
-  const years = [...new Set(invoices.map(parseYear).filter(Boolean))].sort().reverse()
+  const currentYear = new Date().getFullYear()
+  const years = [...new Set([currentYear + 1, currentYear, ...invoices.map(parseYear).filter(Boolean)])]
+    .sort((a, b) => b - a)
 
   const monthData = MONTHS.map((m, i) => {
     const mInvs = invoices.filter(inv => parseYear(inv) === year && parseMonth(inv) === i)

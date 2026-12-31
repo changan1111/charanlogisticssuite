@@ -7,10 +7,8 @@ import { sb } from '../supabase'
 const PAGE_SIZES = [10, 25, 50, 100]
 
 function getInvoiceYear(inv) {
-  const date = inv.billingDate || inv.billing_date || inv.date || ''
-  const parts = String(date).split(/[-\/]/)
-  const year = parts[0]?.length === 4 ? Number(parts[0]) : parts[2]?.length === 4 ? Number(parts[2]) : NaN
-  return Number.isInteger(year) && year > 0 ? year : null
+  const t = invDateToTime(inv.billingDate)
+  return isNaN(t) ? null : new Date(t).getFullYear()
 }
 
 function mkBadge(s) {
@@ -46,9 +44,10 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
     availableYears.add(currentYear + 1)
     return [...availableYears].sort((a, b) => b - a)
   }, [all, currentYear])
-  const yearInvoices = selectedYear === 'all'
-    ? all
-    : all.filter(inv => getInvoiceYear(inv) === selectedYear)
+  const yearInvoices = useMemo(
+    () => selectedYear === 'all' ? all : all.filter(inv => getInvoiceYear(inv) === selectedYear),
+    [all, selectedYear]
+  )
 
   const shown = useMemo(() => {
     const q = search.toLowerCase()
@@ -72,12 +71,10 @@ export default function InvoicesPanel({ invoices, lineItemCache, loading, cfg, o
       if (minA !== null && !(inv.total >= minA)) return false
       if (maxA !== null && !(inv.total <= maxA)) return false
       return true
-    }).sort((a, b) => {
-      // Sort by invoice number descending e.g. 2026/00162 > 2026/00001
-      const numA = parseInt((a.number ?? '').split('/').pop() || '0')
-      const numB = parseInt((b.number ?? '').split('/').pop() || '0')
-      return numB - numA
-    })
+    }).sort((a, b) =>
+      // Newest year first, then highest running number
+      String(b.number ?? '').localeCompare(String(a.number ?? ''), undefined, { numeric: true })
+    )
   }, [yearInvoices, search, filter, dateFrom, dateTo, amtMin, amtMax])
 
   // Stats

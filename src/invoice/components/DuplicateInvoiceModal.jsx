@@ -22,11 +22,10 @@ export default function DuplicateInvoiceModal({ invoices, lineItemCache, onClose
         (inv.number ?? '').toLowerCase().includes(q) ||
         (inv.name   ?? '').toLowerCase().includes(q)
       ))
-      .sort((a, b) => {
-        const numA = parseInt((a.number ?? '').split('/').pop() || '0')
-        const numB = parseInt((b.number ?? '').split('/').pop() || '0')
-        return numB - numA
-      })
+      .sort((a, b) =>
+        // Newest year first, then highest running number
+        String(b.number ?? '').localeCompare(String(a.number ?? ''), undefined, { numeric: true })
+      )
       .slice(0, 300)
   }, [invoices, lineItemCache, search])
 

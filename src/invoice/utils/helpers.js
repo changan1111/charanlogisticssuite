@@ -3,7 +3,11 @@ export const fmt = (n) =>
 
 export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
 
-export const todayStr = () => new Date().toISOString().slice(0, 10)
+// Local date, not UTC: early on 1 January, UTC is still in the previous year
+export const todayStr = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 export const shortAddr = (a) => {
   if (!a) return ''
