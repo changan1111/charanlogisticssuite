@@ -48,10 +48,12 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
 
   const fetchAutoNumber = async () => {
     try {
-      // Check every invoice: a missed number would be reused, and saving would overwrite it
+      // Numbering restarts at 00001 each year. Check every invoice of this year:
+      // a missed number would be reused, and saving would overwrite it
+      const year = new Date().getFullYear()
       const data = []
       for (let from = 0; ; from += 1000) {
-        const { data: rows, error } = await sb.from('clients').select('invoice_number').order('invoice_number').range(from, from + 999)
+        const { data: rows, error } = await sb.from('clients').select('invoice_number').like('invoice_number', `${year}/%`).order('invoice_number').range(from, from + 999)
         if (error) throw error
         data.push(...rows)
         if (rows.length < 1000) break
@@ -60,7 +62,6 @@ export default function AddInvoicePanel({ cfg, onSaved, invoices, prefill, onPre
         const parts = String(r.invoice_number || '').split('/')
         return parseInt(parts[parts.length - 1]) || 0
       }).filter(n => !isNaN(n))
-      const year = new Date().getFullYear()
       const next = nums.length ? Math.max(...nums) + 1 : 1
       f('invnum', `${year}/${String(next).padStart(5, '0')}`)
     } catch { setError('Could not auto-generate number') }

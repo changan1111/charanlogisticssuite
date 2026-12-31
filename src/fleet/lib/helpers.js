@@ -7,7 +7,11 @@ import { detectClient } from './clientDetect';
 export const pad      = n => String(n).padStart(2, '0');
 export const fmt      = n => 'S$ ' + Number(n || 0).toLocaleString('en-SG', { minimumFractionDigits: 2 });
 export const fmtK     = n => n >= 100000 ? 'S$ ' + (n / 100000).toFixed(1) + 'L' : n >= 1000 ? 'S$ ' + (n / 1000).toFixed(1) + 'K' : 'S$ ' + n;
-export const todayStr = () => new Date().toISOString().slice(0, 10);
+// Local date, not UTC: early on 1 January, UTC is still in the previous year
+export const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 export const lastDay  = (year, month) => new Date(year, month + 1, 0).getDate();
 
 // Report formatters

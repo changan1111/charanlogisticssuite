@@ -274,11 +274,15 @@ export default function QuickInvoiceFAB({ invoices, cfg, onSaved }) {
     } else if (val === '__SAVE__') {
       addUser('Save Invoice')
       const data = { ...q.data }
-      const lastNums = invoices.map(i => {
-        const parts = String(i.number || i.invoice_number || '').split('/')
+      // Numbering restarts at 00001 each year
+      const year = new Date().getFullYear()
+      const lastNums = invoices
+        .map(i => String(i.number || i.invoice_number || ''))
+        .filter(n => n.startsWith(`${year}/`))
+        .map(n => {
+        const parts = n.split('/')
         return parseInt(parts[parts.length - 1]) || 0
       }).filter(n => !isNaN(n))
-      const year = new Date().getFullYear()
       const next = lastNums.length ? Math.max(...lastNums) + 1 : 1
       const invNum = `${year}/${String(next).padStart(5, '0')}`
       try {
